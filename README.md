@@ -1,6 +1,6 @@
-# How to Build Long-Term Memory for AI Agents with mem0
+# Long-Term Memory for AI Agents with mem0
 
-## Quick Start
+## Step-by-step Procedure
 1. Create a venv with Python 3.11+
 2. Install requirements
 3. Run code examples
@@ -112,7 +112,7 @@ Mem0 includes built-in support for various popular databases. Memory can utilize
 [Learn more about Vector Database support](https://docs.mem0.ai/components/vectordbs/overview)
 
 
-## How It Works
+## Working Procedure
 
 ### 1. Adding Memories
 
@@ -164,7 +164,7 @@ memory.search(query="What do you know about me?", user_id="user123")
 memory.get_all(user_id="user123")
 ```
 
-## Key Takeaways
+## Key Findings
 
 1. **Intelligent Storage**: Don't just store raw conversations - extract and store meaningful facts
 2. **Semantic Search**: Use embeddings to enable natural language search
