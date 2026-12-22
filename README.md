@@ -1,172 +1,121 @@
-# Long-Term Memory for AI Agents with mem0
+# Memory-Augmented AI Agent
 
-## Step-by-step Procedure
-1. Create a venv with Python 3.11+
-2. Install requirements
-3. Run code examples
-4. Run `docker compose up -d` before running the example in the `oss` folder
+A local assistant that remembers a small profile across sessions. Tell it you live in Stockholm, move to Hyderabad, then ask where you live. The stored location should change once. Repeating the same fact should leave one record. The command `forget location` removes that active field.
 
-## What is mem0?
+[Benchmark results](BENCHMARKS.md) · [Implementation review](docs/REVIEW.md) · [API guide](docs/API.md) · [Attribution](ATTRIBUTION.md)
 
-Mem0 is a memory architecture that enables AI agents to maintain coherent, contextually rich conversations over extended periods. Unlike traditional approaches that struggle with fixed context windows, Mem0 intelligently extracts, consolidates, and retrieves only the most salient information from conversations.
+The Python CLI uses Qwen2.5 3B Instruct and Nomic Embed Text through Ollama, with Mem0 and Qdrant for persistence and semantic search. The default CLI and benchmark need no cloud API keys. The original tutorial scripts are separate and can contact external services.
 
-Learn more at: https://mem0.ai/research
+## Measured results
 
-### Key Features
+On 22 December 2026 the restructured agent answered **100/100** questions correctly in a controlled test of 25 preloaded synthetic profiles. It answered all 50 updated-fact questions correctly and abstained on all 13 deleted preferences. Append-only memory scored 57/100.
 
-- **Two-Phase Memory Pipeline**: Extraction phase captures key facts from conversations, while the Update phase intelligently manages the knowledge base
-- **Selective Memory Formation**: Stores only critical information rather than entire conversation chunks
-- **Intelligent Operations**: Automatically determines whether to add, update, or delete memories
-- **Efficient Retrieval**: Uses vector embeddings to quickly find relevant memories
-- **Graph-Enhanced Option**: Mem0ᵍ variant represents memories as a directed labeled graph for complex relational reasoning
+Mean retrieval took **47.93 ms**. Mean response time was **338.76 ms** and p95 was **478.35 ms**. The test measures retrieval and answer generation after profile setup. The [full comparison](BENCHMARKS.md) includes the faster earlier run, the first-call delay and the limits of this evaluation.
 
-### Performance Benefits
+## Start locally on Windows
 
-- 26% higher accuracy compared to OpenAI's memory system
-- 91% lower latency than full-context approaches
-- 90% token savings, making it cost-effective at scale
+Use PowerShell in the checkout root. The original runs used Python 3.10.8. Install Docker Desktop and Ollama first. If the existing virtual environment works, keep it and skip the first two commands.
 
-Mem0 makes persistent, structured memory both powerful and practical, enabling AI assistants that truly remember user preferences, adapt to evolving contexts, and maintain coherent interactions across multiple sessions.
-
-## Core Components
-
-### Prompts
-
-You can view the core prompts that power Mem0's memory system here: [prompts.py](https://github.com/mem0ai/mem0/blob/main/mem0/configs/prompts.py)
-
-1. **MEMORY_ANSWER_PROMPT**: Guides the system to answer questions based on retrieved memories, ensuring responses are accurate, concise, and always helpful even when relevant memories aren't found.
-
-2. **FACT_RETRIEVAL_PROMPT**: The extraction phase prompt that extracts structured facts from conversations. It identifies personal preferences, details, plans, activities, health information, and professional details from conversations, organizing them into a JSON list format.
-
-3. **DEFAULT_UPDATE_MEMORY_PROMPT**: Handles the update phase, showing how the system manages memory through four operations:
-   - ADD: Creates new memory entries with new IDs
-   - UPDATE: Modifies existing memories while preserving IDs
-   - DELETE: Removes contradicted memories
-   - NONE: Makes no changes when information is already present
-
-4. **PROCEDURAL_MEMORY_SYSTEM_PROMPT**: Creates comprehensive summaries of agent-human interactions with structured metadata.
-
-The `get_update_memory_messages()` function combines retrieved memories with new facts, applying the update logic to maintain a coherent, non-redundant memory store.
-
-### Configuration
-
-Mem0 offers extensive configuration options to customize its behavior according to your needs. These configurations span across different components like vector stores, language models, embedders, and graph stores.
-
-#### Complete Configuration Example
-
-```python
-# Complete config
-config = {
-    "vector_store": {
-        "provider": "qdrant",
-        "config": {"host": "localhost", "port": 6333},
-    },
-    "llm": {
-        "provider": "openai",
-        "config": {"api_key": "your-api-key", "model": "gpt-4"},
-    },
-    "embedder": {
-        "provider": "openai",
-        "config": {"api_key": "your-api-key", "model": "text-embedding-3-small"},
-    },
-    "graph_store": {
-        "provider": "neo4j",
-        "config": {
-            "url": "neo4j+s://your-instance",
-            "username": "neo4j",
-            "password": "password",
-        },
-    },
-    "history_db_path": "/path/to/history.db",
-    "version": "v1.1",
-    "custom_fact_extraction_prompt": "Optional custom prompt for fact extraction for memory",
-    "custom_update_memory_prompt": "Optional custom prompt for update memory",
-}
+```powershell
+py -3.10 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip check
+docker compose -f .\docker\docker-compose.yml config --quiet
+docker compose -f .\docker\docker-compose.yml ps -a
 ```
 
-You can then configure the Memory via:
+For a new installation, start Qdrant with the following command. For an existing stopped service, use `docker compose -f .\docker\docker-compose.yml start qdrant`. Leave an existing running service in place during validation. The Compose file keeps storage at `docker/qdrant_data` and uses the image digest captured on the original machine. Back up actual Qdrant data before changing a running service.
 
-```python
-config = {
-    "vector_store": {
-        "provider": "qdrant",
-        "config": {
-            "host": "localhost",
-            "port": 6333,
-        },
-    },
-}
-m = Memory.from_config(config)
+```powershell
+docker compose -f .\docker\docker-compose.yml up -d qdrant
 ```
 
-### Supported Components
+Check the installed models with `ollama list`. Pull missing models only. A later pull of a mutable tag can change benchmark results.
 
-#### LLMs
-Mem0 includes built-in support for various popular large language models. Memory can utilize the LLM provided by the user, ensuring efficient use for specific needs.
-
-[Learn more about LLM support](https://docs.mem0.ai/components/llms/overview)
-
-#### Vector Databases
-Mem0 includes built-in support for various popular databases. Memory can utilize the database provided by the user, ensuring efficient use for specific needs.
-
-[Learn more about Vector Database support](https://docs.mem0.ai/components/vectordbs/overview)
-
-
-## Working Procedure
-
-### 1. Adding Memories
-
-When you call `memory.add()`, here's what happens:
-
-```python
-# Basic usage
-memory.add(messages, user_id="user123")
+```powershell
+ollama pull qwen2.5:3b-instruct
+ollama pull nomic-embed-text:latest
 ```
 
-The process follows these steps:
+When Qdrant reports readiness, launch the CLI.
 
-1. **Message Parsing**
-   - Messages are parsed into a format suitable for processing
-   - System messages are filtered out
-   - Source: `mem0/memory/main.py`
-
-2. **Fact Extraction**
-   - The system uses an LLM to extract key facts from the conversation
-   - Facts are structured into a JSON format
-   - Source: `mem0/memory/main.py`
-
-3. **Memory Management**
-   - New facts are compared with existing memories
-   - The system decides whether to:
-     - ADD new memories
-     - UPDATE existing memories
-     - DELETE contradicted memories
-     - Do nothing (NONE)
-   - Source: `mem0/memory/main.py`
-
-4. **Storage**
-   - Memories are stored in a vector database for semantic search
-   - Optional graph storage for relational information
-   - History tracking for all changes
-
-### 2. Retrieving Memories
-
-Memories can be retrieved in three ways:
-
-```python
-# Get by ID
-memory.get(memory_id)
-
-# Search semantically
-memory.search(query="What do you know about me?", user_id="user123")
-
-# Get all memories
-memory.get_all(user_id="user123")
+```powershell
+Invoke-RestMethod -Uri "http://127.0.0.1:6333/readyz"
+.\.venv\Scripts\python.exe .\local_memory_agent.py
 ```
 
-## Key Findings
+Try these messages one at a time with a fictional profile.
 
-1. **Intelligent Storage**: Don't just store raw conversations - extract and store meaningful facts
-2. **Semantic Search**: Use embeddings to enable natural language search
-3. **Memory Management**: Implement a system to handle updates and contradictions
-4. **History Tracking**: Keep track of changes for debugging and auditing
+| Message | What to check |
+|---|---|
+| `My name is Alex.` | The name is added. |
+| `I live in Stockholm.` | Location is stored separately. |
+| `I moved from Stockholm to Hyderabad.` | Location is updated. |
+| `I live in Hyderabad.` | A duplicate should produce NONE. |
+| `Where do I currently live?` | Retrieval should supply the current city without writing anything. |
+| `memories` | Inspect active records directly. |
+| `forget location` | Remove active location records. |
+| `exit` | Close the session. Reopen to check persistence. |
+
+The CLI uses the shared local identity `demo_user`. Anyone using that CLI can access its records. Use synthetic data. The four managed fields are name, location, occupation and favourite programming language. The revised automatic extractor accepts these fields only. Older free-form records may still be retrieved. Deleting an active record does not establish deletion from history, logs, backups or free-form text.
+
+## How a turn works
+
+```mermaid
+flowchart TD
+    A["CLI or local API"] --> B{"Question?"}
+    B -->|Yes| G["Search user memories"]
+    B -->|No| C{"Explicit profile field?"}
+    C -->|Yes| D["Parse and normalize"]
+    C -->|No| E["Extract candidates with Qwen"]
+    E --> F["Validate values and conflicts"]
+    D --> H["Apply memory changes"]
+    F --> H
+    H --> G
+    G --> I["Use up to five matches"]
+    I --> J["Generate answer with Qwen"]
+    J --> K["Return answer and timings"]
+```
+
+Mem0 writes canonical text with inference disabled. The agent checks an update before removing duplicates. The retrieval filter uses the selected user's identity. Questions matching the CLI heuristics skip writes. Stored facts can influence generated text, so check the active records directly for important changes.
+
+| Process | Qdrant collection | Scope |
+|---|---|---|
+| CLI, retrieval latency and diagnostics | `local_agent_memory` | Persistent demo identity |
+| Optional API | `local_agent_api` | Identity mapped from a configured token |
+| Benchmark | `local_agent_benchmark` | Unique run, profile and policy IDs |
+| Write and isolation tests | `local_agent_integration` | Temporary test IDs |
+| Legacy CLI | `local_agent_legacy` | Separate demonstration data |
+
+## Verify the checkout
+
+The offline suite uses injected model and storage doubles. It runs without a model download. Five optional API tests require FastAPI and HTTPX. The GitHub Actions workflow runs the standard-library suite separately from those tests.
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+The following checks use live services. The first two create temporary integration records and try to remove them on exit. The third checks extraction from one synthetic multi-fact sentence. Generation may vary by model build.
+
+```powershell
+.\.venv\Scripts\python.exe .\local_memory_test.py
+.\.venv\Scripts\python.exe .\isolation_test.py
+.\.venv\Scripts\python.exe .\extraction_test.py
+```
+
+Run the [benchmark protocol](BENCHMARKS.md) after the live checks. See the [FastAPI guide](docs/API.md) for the optional local service.
+
+## Project map
+
+| Entry point | Purpose |
+|---|---|
+| `memory_agent/` | Profile parser, scoped agent, runtime configuration, temporary cleanup and optional API |
+| `local_memory_agent.py` | Interactive CLI for the managed profile |
+| `local_memory_agent_v1.py` | Historical append-only CLI with isolated storage |
+| `benchmark.py` | Seeded comparison and offline CSV verification |
+| `latency_test.py`, `performance_diagnostic.py` | First-call measurements and local connection diagnostics |
+| `tests/` | Offline regression suite |
+| `docker/` | Loopback-bound Qdrant service |
+| `01-*`, `02-*`, `cloud/`, `oss/` | Original tutorial examples. Review before running. |
+
+The original source attribution and both licence files are retained. See [ATTRIBUTION.md](ATTRIBUTION.md).

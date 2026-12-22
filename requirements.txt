@@ -1,3 +1,4 @@
-mem0ai
-openai
-python-dotenv
+# Local CLI, benchmark and diagnostics. Direct dependencies from the December run.
+mem0ai==2.2.1
+ollama==0.6.5
+qdrant-client==1.20.0

@@ -1,0 +1,4 @@
+# Additional packages imported by the original tutorial scripts.
+-r requirements.txt
+openai==3.65.0
+python-dotenv==1.2.4
