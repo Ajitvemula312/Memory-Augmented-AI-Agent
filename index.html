@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en" data-dark>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<title>Recall · Memory Agent</title>
+<meta name="description" content="Introduce yourself, start a new chat and see what Recall remembers. Try a memory agent in a fresh browser session.">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
+<link rel="icon" href="./mark.svg">
+<link rel="stylesheet" href="./app.css">
+<script src="./memory.js" defer></script>
+<script src="./app.js" defer></script>
+</head>
+<body>
+<div id="shell" class="memclosed">
+  <button id="shade" aria-label="Dismiss panel" hidden></button>
+  <aside id="nav" aria-label="Conversation history">
+    <div class="brand"><img src="./mark.svg" width="33" height="33" alt="">Recall<button id="hideNav" class="icon" data-i="panel" aria-label="Hide sidebar"></button></div>
+    <div class="navtop">
+      <button id="new" class="primary"><i data-i="plus"></i>New chat<kbd id="shortcut">Ctrl K</kbd></button>
+      <label class="search"><i data-i="search"></i><input id="search" type="search" autocomplete="off" maxlength="80" aria-label="Search chats" placeholder="Search chats"></label>
+    </div>
+    <div class="historyhead"><span>History</span><span id="count"></span></div>
+    <div id="history"></div>
+    <footer>
+      <button id="settings" class="navbtn"><i data-i="refresh"></i>Reset demo</button>
+      <div class="account"><div id="avatar">GP</div><div class="who"><strong id="who">Guest profile</strong><small>This tab only</small></div><button class="icon" data-i="sun" id="theme" aria-label="Switch to light theme"></button></div>
+    </footer>
+  </aside>
+  <main>
+    <header>
+      <button class="icon" id="showNav" aria-label="Show sidebar" data-i="panel"></button>
+      <button id="model" title="How this demo works"><span class="model-symbol" data-i="model"></span>Recall <span class="size">Demo</span><i data-i="down"></i></button>
+      <a id="source" href="https://github.com/Ajitvemula312/Memory-Augmented-AI-Agent" target="_blank" rel="noopener noreferrer" aria-label="View the full project on GitHub" title="View the full project on GitHub"><i data-i="code"></i><span>GitHub</span></a>
+      <div class="line"></div>
+      <button id="memToggle" aria-controls="memory" class="memorytoggle"><i data-i="layers"></i>Memory<span id="memCount">0</span></button>
+    </header>
+    <div id="workspace">
+      <section id="chat" aria-label="Chat">
+        <div id="thread" role="log" aria-label="Chat messages" aria-live="polite" hidden></div>
+        <div id="intro">
+          <div id="horizon" aria-hidden="true"></div>
+          <h1>What should I <em>remember?</em></h1>
+        </div>
+        <div id="dock">
+          <div id="notice" role="alert" hidden><span id="issue"></span></div>
+          <noscript>Enable JavaScript to use this browser demo.</noscript>
+          <form id="form">
+            <textarea rows="2" id="prompt" enterkeyhint="send" maxlength="2000" aria-label="Message Recall" placeholder="Try “My name is Alex and I live in Hyderabad.”" spellcheck="false" autocomplete="off"></textarea>
+            <div class="formTools">
+              <button id="save" type="button"><i data-i="bookmark"></i>Add memory</button>
+              <span id="length"></span>
+              <button class="send" id="send" type="button" aria-label="Send message" disabled><i data-i="plane"></i></button>
+            </div>
+          </form>
+          <div id="examples"></div>
+          <div class="footnote"><i data-i="shield"></i><span>Only this tab remembers. Reload to clear.</span></div>
+        </div>
+      </section>
+      <aside id="memory" aria-label="Profile memory">
+        <div class="memtop"><h2>Memory</h2><button class="icon" id="hideMem" data-i="close" aria-label="Close memory"></button></div>
+        <p>New chats use these details. Reloading the page clears them.</p>
+        <div id="fields"></div>
+        
+        <button id="explain"><i data-i="info"></i>How memory works</button>
+      </aside>
+    </div>
+  </main>
+</div>
+<div id="toast" role="status" hidden></div>
+<dialog id="dialog" aria-labelledby="heading">
+  <div class="dialoghead"><h2 id="heading"></h2><button class="icon" id="cancel" data-i="close" aria-label="Close dialog"></button></div>
+  <form id="dialogForm">
+    <div id="body"></div>
+    <p id="dialogError" role="alert" hidden></p>
+    <div class="buttons" id="buttons"><button type="button" class="secondary" id="back">Cancel</button><button class="primary" id="confirm">Save</button></div>
+  </form>
+</dialog>
+</body>
+</html>
