@@ -1,10 +1,10 @@
 # Recall
 
-[Try the browser demo](https://recall-memory-agent.sunshinyclef1024.chatgpt.site) · [Run it locally](#run-it-locally) · [API guide](docs/API.md) · [Benchmarks](BENCHMARKS.md)
+[Try the browser demo](https://ajitvemula312.github.io/Memory-Augmented-AI-Agent/) · [Run it locally](#run-it-locally) · [API guide](docs/API.md) · [Benchmarks](BENCHMARKS.md)
 
 Recall is a local AI assistant that remembers your name, where you live, what you do and your favourite programming language.
 
-[![Recall’s home screen with the chat box, New chat button and Memory panel control](docs/recall.jpg)](https://recall-memory-agent.sunshinyclef1024.chatgpt.site)
+[![Recall’s home screen with the chat box, New chat button and Memory panel control](docs/recall.jpg)](https://ajitvemula312.github.io/Memory-Augmented-AI-Agent/)
 
 The first version had a problem. If I said “I live in Hyderabad” and later “I moved to Bangalore”, it saved both cities. A search for “Where do I live?” could bring back both, leaving the model to guess which one was current.
 
@@ -12,7 +12,7 @@ I moved that decision into the code that saves the memory. Now when you tell Rec
 
 ## Try it in your browser
 
-Open the [demo](https://recall-memory-agent.sunshinyclef1024.chatgpt.site) and click **Try an example**. That loads a fictional profile for Alex, who lives in Hyderabad.
+Open the [demo](https://ajitvemula312.github.io/Memory-Augmented-AI-Agent/) and click **Try an example**. That loads a fictional profile for Alex, who lives in Hyderabad.
 
 1. Send `I moved to Bangalore.`
 2. Click **New chat** and ask `Where do I live?`
