@@ -4,6 +4,8 @@
 
 Recall is a local AI assistant that remembers your name, where you live, what you do and your favourite programming language.
 
+[![Recall’s home screen with the chat box, New chat button and Memory panel control](docs/recall.jpg)](https://recall-memory-agent.sunshinyclef1024.chatgpt.site)
+
 The first version had a problem. If I said “I live in Hyderabad” and later “I moved to Bangalore”, it saved both cities. A search for “Where do I live?” could bring back both, leaving the model to guess which one was current.
 
 I moved that decision into the code that saves the memory. Now when you tell Recall you’ve moved, it updates your location and checks that the change stuck.
@@ -56,11 +58,27 @@ To remove a detail, use `forget location`, `forget name`, `forget occupation` or
 
 Use fictional details in the CLI. Everyone using it against the same database shares the `demo_user` profile. The [FastAPI service](docs/API.md) uses a separate collection and maps each access token to a user.
 
-## How Recall handles a correction
+## How a turn works
 
 The [parser](memory_agent/profile.py) recognises statements like `I now work as a teacher.` If you introduce yourself in a longer message, [the agent](memory_agent/agent.py) can ask Qwen to pick out several facts. It checks that each value appears in your message. A suggestion from Qwen can fill an empty field, but it can’t overwrite a different value you’ve already saved.
 
 When you ask a question, Recall searches your profile and passes up to five matching records to Qwen.
+
+```mermaid
+flowchart TD
+    A["CLI or local API"] --> B{"Question?"}
+    B -->|Yes| G["Search user memories"]
+    B -->|No| C{"Explicit profile field?"}
+    C -->|Yes| D["Parse and normalize"]
+    C -->|No| E["Extract candidates with Qwen"]
+    E --> F["Validate values and conflicts"]
+    D --> H["Apply memory changes"]
+    F --> H
+    H --> G
+    G --> I["Use up to five matches"]
+    I --> J["Generate answer with Qwen"]
+    J --> K["Return answer and timings"]
+```
 
 ## What changed in the benchmark
 
