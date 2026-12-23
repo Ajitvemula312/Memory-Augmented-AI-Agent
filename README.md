@@ -1,121 +1,100 @@
-# Memory-Augmented AI Agent
+# Recall
 
-A local assistant that remembers a small profile across sessions. Tell it you live in Stockholm, move to Hyderabad, then ask where you live. The stored location should change once. Repeating the same fact should leave one record. The command `forget location` removes that active field.
+[Try the browser demo](https://recall-memory-agent.sunshinyclef1024.chatgpt.site) · [Run it locally](#run-it-locally) · [API guide](docs/API.md) · [Benchmarks](BENCHMARKS.md)
 
-[Benchmark results](BENCHMARKS.md) · [Implementation review](docs/REVIEW.md) · [API guide](docs/API.md) · [Attribution](ATTRIBUTION.md)
+Recall is a local AI assistant that remembers your name, where you live, what you do and your favourite programming language.
 
-The Python CLI uses Qwen2.5 3B Instruct and Nomic Embed Text through Ollama, with Mem0 and Qdrant for persistence and semantic search. The default CLI and benchmark need no cloud API keys. The original tutorial scripts are separate and can contact external services.
+The first version had a problem. If I said “I live in Hyderabad” and later “I moved to Bangalore”, it saved both cities. A search for “Where do I live?” could bring back both, leaving the model to guess which one was current.
 
-## Measured results
+I moved that decision into the code that saves the memory. Now when you tell Recall you’ve moved, it updates your location and checks that the change stuck.
 
-On 22 December 2026 the restructured agent answered **100/100** questions correctly in a controlled test of 25 preloaded synthetic profiles. It answered all 50 updated-fact questions correctly and abstained on all 13 deleted preferences. Append-only memory scored 57/100.
+## Try it in your browser
 
-Mean retrieval took **47.93 ms**. Mean response time was **338.76 ms** and p95 was **478.35 ms**. The test measures retrieval and answer generation after profile setup. The [full comparison](BENCHMARKS.md) includes the faster earlier run, the first-call delay and the limits of this evaluation.
+Open the [demo](https://recall-memory-agent.sunshinyclef1024.chatgpt.site) and click **Try an example**. That loads a fictional profile for Alex, who lives in Hyderabad.
 
-## Start locally on Windows
+1. Send `I moved to Bangalore.`
+2. Click **New chat** and ask `Where do I live?`
+3. Open **Memory**, remove the location and ask again. This time, Recall should say it doesn’t know.
 
-Use PowerShell in the checkout root. The original runs used Python 3.10.8. Install Docker Desktop and Ollama first. If the existing virtual environment works, keep it and skip the first two commands.
+The demo uses a small text classifier and rules that run in your browser. Each tab has its own chats and profile. Reloading clears both.
+
+## Run it locally
+
+The Python version keeps your profile between sessions. Ollama runs Qwen2.5 3B Instruct and Nomic Embed Text. Mem0 stores and searches the profile in Qdrant. No cloud API key is needed.
+
+I used Python 3.10 on Windows. Start Docker Desktop and Ollama, then run these commands in PowerShell.
 
 ```powershell
+git clone https://github.com/Ajitvemula312/Memory-Augmented-AI-Agent.git
+Set-Location Memory-Augmented-AI-Agent
 py -3.10 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m pip check
-docker compose -f .\docker\docker-compose.yml config --quiet
-docker compose -f .\docker\docker-compose.yml ps -a
-```
-
-For a new installation, start Qdrant with the following command. For an existing stopped service, use `docker compose -f .\docker\docker-compose.yml start qdrant`. Leave an existing running service in place during validation. The Compose file keeps storage at `docker/qdrant_data` and uses the image digest captured on the original machine. Back up actual Qdrant data before changing a running service.
-
-```powershell
 docker compose -f .\docker\docker-compose.yml up -d qdrant
-```
-
-Check the installed models with `ollama list`. Pull missing models only. A later pull of a mutable tag can change benchmark results.
-
-```powershell
 ollama pull qwen2.5:3b-instruct
 ollama pull nomic-embed-text:latest
 ```
 
-When Qdrant reports readiness, launch the CLI.
+Check that Qdrant is ready, then start the chat.
 
 ```powershell
 Invoke-RestMethod -Uri "http://127.0.0.1:6333/readyz"
 .\.venv\Scripts\python.exe .\local_memory_agent.py
 ```
 
-Try these messages one at a time with a fictional profile.
+On a fresh profile, try these lines one at a time. The CLI prints the changes it makes, so you can check what it actually saved.
 
-| Message | What to check |
-|---|---|
-| `My name is Alex.` | The name is added. |
-| `I live in Stockholm.` | Location is stored separately. |
-| `I moved from Stockholm to Hyderabad.` | Location is updated. |
-| `I live in Hyderabad.` | A duplicate should produce NONE. |
-| `Where do I currently live?` | Retrieval should supply the current city without writing anything. |
-| `memories` | Inspect active records directly. |
-| `forget location` | Remove active location records. |
-| `exit` | Close the session. Reopen to check persistence. |
+| You type | What to look for |
+| --- | --- |
+| `I live in Hyderabad.` | `location ADD` |
+| `I moved to Bangalore.` | `location UPDATE` |
+| `I live in Bangalore.` | `location NONE` because it’s already saved |
+| `memories` | One current location, Bangalore |
 
-The CLI uses the shared local identity `demo_user`. Anyone using that CLI can access its records. Use synthetic data. The four managed fields are name, location, occupation and favourite programming language. The revised automatic extractor accepts these fields only. Older free-form records may still be retrieved. Deleting an active record does not establish deletion from history, logs, backups or free-form text.
+Type `exit`, start the chat again and ask `Where do I live?` You should still get Bangalore.
 
-## How a turn works
+To remove a detail, use `forget location`, `forget name`, `forget occupation` or `forget language`. This removes the active record. History, logs and backups may still contain it.
 
-```mermaid
-flowchart TD
-    A["CLI or local API"] --> B{"Question?"}
-    B -->|Yes| G["Search user memories"]
-    B -->|No| C{"Explicit profile field?"}
-    C -->|Yes| D["Parse and normalize"]
-    C -->|No| E["Extract candidates with Qwen"]
-    E --> F["Validate values and conflicts"]
-    D --> H["Apply memory changes"]
-    F --> H
-    H --> G
-    G --> I["Use up to five matches"]
-    I --> J["Generate answer with Qwen"]
-    J --> K["Return answer and timings"]
-```
+Use fictional details in the CLI. Everyone using it against the same database shares the `demo_user` profile. The [FastAPI service](docs/API.md) uses a separate collection and maps each access token to a user.
 
-Mem0 writes canonical text with inference disabled. The agent checks an update before removing duplicates. The retrieval filter uses the selected user's identity. Questions matching the CLI heuristics skip writes. Stored facts can influence generated text, so check the active records directly for important changes.
+## How Recall handles a correction
 
-| Process | Qdrant collection | Scope |
-|---|---|---|
-| CLI, retrieval latency and diagnostics | `local_agent_memory` | Persistent demo identity |
-| Optional API | `local_agent_api` | Identity mapped from a configured token |
-| Benchmark | `local_agent_benchmark` | Unique run, profile and policy IDs |
-| Write and isolation tests | `local_agent_integration` | Temporary test IDs |
-| Legacy CLI | `local_agent_legacy` | Separate demonstration data |
+The [parser](memory_agent/profile.py) recognises statements like `I now work as a teacher.` If you introduce yourself in a longer message, [the agent](memory_agent/agent.py) can ask Qwen to pick out several facts. It checks that each value appears in your message. A suggestion from Qwen can fill an empty field, but it can’t overwrite a different value you’ve already saved.
 
-## Verify the checkout
+When you ask a question, Recall searches your profile and passes up to five matching records to Qwen.
 
-The offline suite uses injected model and storage doubles. It runs without a model download. Five optional API tests require FastAPI and HTTPX. The GitHub Actions workflow runs the standard-library suite separately from those tests.
+## What changed in the benchmark
+
+I gave 25 fictional people a new job and a new city, then asked the same four questions about each person. I marked 13 language preferences for deletion. When asked about one of those preferences, the model should answer `UNKNOWN`.
+
+| Memory policy | Correct overall | Correct city or job after a change | Correctly answered `UNKNOWN` |
+| --- | ---: | ---: | ---: |
+| No memory | 13/100 | 0/50 | 13/13 |
+| Keep every entry | 57/100 | 20/50 | 0/13 |
+| Update or remove old entries | 100/100 | 50/50 | 13/13 |
+
+The same model got **20 of 50** changed facts right when I kept every entry and **50 of 50** when I updated them. The five-record limit matters here. The first version had six facts to choose from, while the updated profiles had just three or four.
+
+The [benchmark](benchmark.py) loads the facts directly and uses fixed questions. That 100/100 covers retrieval and answering on this dataset. Extracting facts from a conversation is a separate test. [Full results and timings](BENCHMARKS.md)
+
+## Run the checks
+
+The core tests run offline. Five API tests need the [optional dependencies](docs/API.md).
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-The following checks use live services. The first two create temporary integration records and try to remove them on exit. The third checks extraction from one synthetic multi-fact sentence. Generation may vary by model build.
+With Qdrant and Ollama running, you can also test writing and reading memories, check that two users stay separate, and repeat the benchmark.
 
 ```powershell
 .\.venv\Scripts\python.exe .\local_memory_test.py
 .\.venv\Scripts\python.exe .\isolation_test.py
 .\.venv\Scripts\python.exe .\extraction_test.py
+.\.venv\Scripts\python.exe .\benchmark.py --profiles 25
 ```
 
-Run the [benchmark protocol](BENCHMARKS.md) after the live checks. See the [FastAPI guide](docs/API.md) for the optional local service.
+## Where this started
 
-## Project map
+This project grew out of [Dave Ebbelaar’s Mem0 tutorial](https://github.com/daveebbelaar/ai-cookbook/tree/main/knowledge/mem0). The original quickstarts and the examples in `cloud/` and `oss/` are still here. Some of them need external services. My work on profile updates, retrieval and the API lives in [`memory_agent/`](memory_agent/).
 
-| Entry point | Purpose |
-|---|---|
-| `memory_agent/` | Profile parser, scoped agent, runtime configuration, temporary cleanup and optional API |
-| `local_memory_agent.py` | Interactive CLI for the managed profile |
-| `local_memory_agent_v1.py` | Historical append-only CLI with isolated storage |
-| `benchmark.py` | Seeded comparison and offline CSV verification |
-| `latency_test.py`, `performance_diagnostic.py` | First-call measurements and local connection diagnostics |
-| `tests/` | Offline regression suite |
-| `docker/` | Loopback-bound Qdrant service |
-| `01-*`, `02-*`, `cloud/`, `oss/` | Original tutorial examples. Review before running. |
-
-The original source attribution and both licence files are retained. See [ATTRIBUTION.md](ATTRIBUTION.md).
+[Implementation notes](docs/REVIEW.md) · [Attribution](ATTRIBUTION.md) · [Project licence](LICENSE) · [Tutorial licence](LICENCE)
