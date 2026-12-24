@@ -7,6 +7,8 @@ function showPageError(){
 window.addEventListener('error',showPageError);
 window.addEventListener('unhandledrejection',showPageError);
 const paths = {
+  file:'M6 3h8l5 5v13H5V3h1M14 3v6h5M9 13h6M9 17h4',
+  download:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',
   plane:'M21 3 3 10l7.5 3.5L14 21zM10.5 13.5 21 3',
   code:'M9 21v-3c0-1 .1-1.5.6-2-3.4-.4-6-1.7-6-6.1 0-1.3.5-2.5 1.4-3.4-.2-.5-.6-1.8.1-3.5 0 0 1.3-.3 3.8 1a12 12 0 0 1 6.2 0c2.5-1.3 3.8-1 3.8-1 .7 1.7.3 3 .1 3.5.9.9 1.4 2.1 1.4 3.4 0 4.4-2.6 5.7-6 6.1.5.6.6 1.1.6 2v3M9 19c-5 1.5-4-2-6-2.3',
   panel:'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2M9 4v16',
@@ -46,6 +48,7 @@ function iconBtn(name,title,fn){const b=action('',name,fn,'icon');b.title=title;
 document.querySelectorAll('[data-i]').forEach(n=>{n.append(icon(n.dataset.i));if(n.ariaLabel)n.title=n.ariaLabel});
 const slotInfo={name:['Name','Alex'],location:['Location','Hyderabad'],occupation:['Occupation','Data scientist'],language:['Programming language','Python']};
 const slots=Object.keys(slotInfo), shell=$('shell'), promptBox=$('prompt');
+let book=new Research.Book();
 let chats=[], active=null, slotValues={}, toastTimer;
 const small=matchMedia('(max-width:800px)'), medium=matchMedia('(max-width:1100px)');
 let navOpen=!small.matches, memOpen=false;
@@ -79,6 +82,7 @@ function toast(message){
 }
 const dialog=$('dialog');let submitDialog=null, saving=false;
 function modal(title,items,saveText,saveFn,danger=false){
+  dialog.className='';
   $('heading').textContent=title;$('body').replaceChildren(...items);
   $('dialogError').hidden=true;$('back').hidden=!saveFn;
   $('confirm').textContent=saveText||'Done';$('confirm').classList.toggle('danger',danger);
@@ -93,7 +97,7 @@ dialog.oncancel=e=>{if(saving)e.preventDefault()};
 $('dialogForm').onsubmit=async e=>{
   e.preventDefault();if(saving)return;
   const task=submitDialog;dialogBusy(true);
-  try{if(task)await task();dialog.close()}
+  try{if(task)await task();if(submitDialog===task)dialog.close()}
   catch(err){$('dialogError').textContent=err.message;$('dialogError').hidden=false}
   finally{dialogBusy(false)}
 };
@@ -104,32 +108,31 @@ function label(name,input){const l=el('label','',name);l.append(input);return l}
 dialog.addEventListener('close',()=>{if(!dialog.open){submitDialog=null;$('body').replaceChildren()}});
 $('model').onclick=()=> {
   const code=$('source').cloneNode(true);code.removeAttribute('id');code.className='codeLink';
-  code.querySelector('span').textContent='Full agent on GitHub';
-  modal('About Recall',[
-    paragraph('Tell Recall your name, city, occupation or favorite programming language. Start a new chat and ask what it remembers. Change a fact and ask again.'),
-    paragraph('This browser demo uses patterns to extract facts and a small text classifier to match questions to saved details. It gives focused replies about your profile.'),
-    paragraph('The full project runs Qwen2.5 with Ollama, Mem0, Qdrant and FastAPI. This demo runs independently, with no model server.'),
-    code
-  ]);
+  code.querySelector('span').textContent='Project on GitHub';
+  modal('Research notebook',[
+    paragraph('Add a study or paste a finding. Ask a question across all your notes, or mention IDs like S1 and S3 to narrow the comparison.'),
+    paragraph('Recall ranks passages by word overlap using BM25. It shows exact excerpts and calculates changes from explicit before-and-after values. It can miss paraphrases.'),
+    paragraph('The browser runs without a model server. Your text stays in this tab. Save a notebook file to return later.'),code]);
 };
 $('explain').onclick=()=>modal('How memory works',[
-  paragraph('A new chat starts a fresh transcript and keeps your four profile fields. Each field has one current value. Try “I moved to Bangalore” and then ask “Where do I live?”'),
-  paragraph('Use the edit button to correct or forget a fact. Earlier messages still appear in chat history, but replies use only the current profile.'),
-  paragraph('Deleting one chat keeps its saved facts. Reset demo or reload this page to clear all chats and facts. Use fictional details.')
+  paragraph('Sources and profile details carry over to new chats in this tab. Uncheck a source to exclude it from new answers. Open a citation to see the passage in context.'),
+  paragraph('Editing or removing a note leaves earlier replies in the chat. Outdated citations are marked. Clear session to remove all transcripts and sources.'),
+  paragraph('Saving a notebook exports its sources as plain text in a JSON file. Chats and your personal profile stay out of that file.')
 ]);
 function resetPage(){
-  chats=[];active=null;slotValues={};promptBox.value='';$('search').value='';
+  session++;
+  book=new Research.Book();chats=[];active=null;slotValues={};promptBox.value='';$('search').value='';
   memOpen=false;navOpen=!small.matches;panels();renderSlots();renderHistory();renderThread();
   $('notice').hidden=true;
 }
-$('settings').onclick=()=>modal('Reset this demo?',[
-  paragraph('This clears every chat, draft and saved fact in this tab.')
-],'Reset demo',()=>{resetPage();toast('Chats and memory cleared')},true);
+$('settings').onclick=()=>modal('Clear this session?',[
+  paragraph('This clears every chat, source, draft and saved fact in this tab.')
+],'Clear session',()=>{resetPage();toast('Session cleared')},true);
 function manageThread(t){
 
   const title=el('input');title.value=t.title;title.maxLength=80;title.required=true;
   const del=action('Delete conversation','trash',()=>{
-    modal('Delete this conversation?',[paragraph('Only this transcript will be removed. Saved profile facts will remain.')],'Delete',()=>{
+    modal('Delete this conversation?',[paragraph('Only this transcript will be removed. Sources and profile facts will remain.')],'Delete',()=>{
       chats=chats.filter(c=>c!==t);if(active===t)active=null;
       renderHistory();renderThread();toast('Conversation deleted');
     },true)
@@ -172,11 +175,11 @@ if((navigator.platform||'').includes('Mac'))$('shortcut').textContent='⌘ K';
 
 function controls(){
   $('send').disabled=!promptBox.value.trim();
-  $('length').textContent=promptBox.value.length>1700?promptBox.value.length+'/2000':'';
+  $('length').textContent=promptBox.value.length>2000?promptBox.value.length+'/60000':'';
 }
 function renderSlots(){
   const fields=$('fields');fields.replaceChildren();
-  $('memCount').textContent=Object.keys(slotValues).length;
+  renderBook();
   $('who').textContent=slotValues.name||'Guest profile';
   $('avatar').textContent=$('who').textContent.split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();
   for(const slot of slots){
@@ -188,17 +191,17 @@ function renderSlots(){
   }
 
   const chips=$('examples');chips.replaceChildren();
-  function insert(text){
-    promptBox.value=text;promptBox.focus();promptBox.setSelectionRange(text.length,text.length);resize();
+  const has=book.sources.length>0;
+  document.querySelector('.subtitle').textContent=has?selectionLabel():'Compare findings across notes and check each claim against its source.';
+  if(has){
+    chips.append(action('Compare findings','layers',()=>suggest('Compare the findings.')),
+      action('Study design','file',()=>suggest('Compare the methods.')),
+      action('Limitations','search',()=>suggest('What are the limitations?')));
+  }else{
+    chips.append(action('Try a comparison','layers',demo),
+      action('Open notebook','bookmark',()=>$('bookFile').click()),
+      action('How it works','info',$('model').onclick));
   }
-  const empty=!Object.keys(slotValues).length;
-  const sample='My name is Alex. I live in Hyderabad and work as a machine learning engineer. My favorite programming language is Python.';
-  const check='What do you remember about me?';
-  chips.append(
-    empty?action('Try an example','chat',()=>suggest(sample)):action(slotValues.name?'Check name':'Introduce myself','name',()=>slotValues.name?suggest('What is my name?'):insert('My name is ')),
-    action(slotValues.location?'Update location':'Set location','location',()=>insert(slotValues.location?'I moved to ':'I live in ')),
-    action('Check memory','layers',()=>suggest(check))
-  );
   controls();
 }
 function editSlot(chosen){
@@ -237,7 +240,7 @@ function renderThread(){
   const log=$('thread'), messages=active?.messages||[];
   const talking=Boolean(messages.length);$('intro').hidden=talking;log.hidden=!talking;
   $('chat').classList.toggle('talking',talking);promptBox.rows=talking?1:2;
-  promptBox.placeholder=talking?'Ask about your profile or change a detail…':'Try “My name is Alex and I live in Hyderabad.”';
+  promptBox.placeholder=talking?'Ask about a result or add another finding…':'Ask about your research or paste a finding…';
   log.replaceChildren();
   for(const m of messages){
     const row=el('article','message'+(m.mine?' mine':''));
@@ -245,9 +248,14 @@ function renderThread(){
     const img=el('img');img.src='./mark.svg';img.width=25;img.height=25;img.alt='';
     const reply=el('div','reply'),top=el('strong','','Recall');
     if(m.time)top.append(el('small','',new Date(m.time).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})));
-    reply.append(top,el('div','bubble',m.text));
+    reply.append(top);
+    if(m.refs?.length)renderEvidence(reply,m);
+    else reply.append(el('div','bubble',m.text));
     {
       const tools=el('div','tools');
+      if(m.refs?.length)tools.append(action('Save brief','download',()=>download('recall-brief.md',Research.markdown(m.query,m,book)),'used'));
+      if(m.stored)tools.append(action('Review sources','layers',memoryView,'used'));
+      if(m.offerSave)tools.append(action('Save as a source','file',()=>editor(null,m.query),'used'));
       for(const [k,v] of Object.entries(m.actions||{})){
         if(!slotInfo[k]||v==='NONE')continue;
         tools.append(action(slotInfo[k][0]+(v==='ADD'?' saved':v==='UPDATE'?' updated':v==='DELETE'?' forgotten':' unchanged'),'layers',memoryView,'action'))
@@ -255,16 +263,24 @@ function renderThread(){
       if(m.used?.length){
         const used=action('Used '+m.used.length+(m.used.length===1?' memory':' memories'),'layers',()=>modal('Memories used',[
           ...m.used.map(k=>paragraph(slotInfo[k][0])),
-          paragraph('Only these profile fields were used for this reply. The Memory panel shows the current values.')
+          paragraph('Only these profile fields were used for this reply. Open Sources and expand Personal profile for current values.')
         ]),'used');tools.append(used)
       }
-      tools.append(iconBtn('copy','Copy answer',async()=>{try{await navigator.clipboard.writeText(m.text);toast('Copied')}catch{toast('Select the answer to copy it manually.')}}));
+      tools.append(iconBtn('copy','Copy answer',async()=>{try{await navigator.clipboard.writeText(m.refs?.length?Research.markdown(m.query,m,book):m.text);toast('Copied')}catch{toast('Select the answer to copy it manually.')}}));
       reply.append(tools);
     }
     row.append(img,reply);log.append(row)
   }
   refreshActions();
-  resize();requestAnimationFrame(()=>{$('chat').scrollTop=talking?$('chat').scrollHeight:0})
+  resize();requestAnimationFrame(()=>{
+    const chat=$('chat');
+    chat.scrollTop=talking?chat.scrollHeight:0;
+    const row=log.querySelector('.message:last-of-type');
+    if(talking&&row){
+      const offset=row.getBoundingClientRect().top-chat.getBoundingClientRect().top;
+      if(offset<0)chat.scrollTop+=offset-12;
+    }
+  })
 }
 
 function refreshActions(){
@@ -276,15 +292,19 @@ function refreshActions(){
     btn.title=question;next.append(btn);
   }
   const last=active.messages.at(-1), saved=Object.keys(slotValues).length;
-  if(saved){
-    if(last.actions?.location && slotValues.location)offer('Where do I live?', 'Where do I currently live?');
-    else if(slotValues.location==='Hyderabad')offer('I moved to Bangalore','I moved to Bangalore.');
-    else if(slotValues.language)offer('Write my bio', 'Write a short bio about me.');
-    else if(!slotValues.language)offer('I prefer Python','I prefer Python for programming.');
-    offer('Recall in a new chat','What do you remember about me?',true);
+  if(book.sources.length && !last.used && !last.actions){
+    const scope=last.refs?.length&&last.query?.match(/\bS\d+\b/gi)?.join(' and ')||'';
+    const scopeQuestion=q=>scope?q.replace(/[.?]$/,'')+' for '+scope+'?':q;
+    if(last.mode!=='Matrix')offer('Study matrix',scopeQuestion('Show the study matrix.'));
+    if(last.mode!=='Finding')offer('Compare findings',scopeQuestion('Compare the findings.'));
+    if(last.mode!=='Method')offer('Compare methods',scopeQuestion('Compare the methods.'));
+    if(last.mode!=='Limits')offer('Check limitations',scopeQuestion('What are the limitations?'));
+    next.append(action('Add source','plus',()=>editor()));
+  }else if(saved){
+    offer('Check memory','What do you remember about me?',true);
+    next.append(action('Add source','plus',()=>editor()));
   }else{
-    offer('My name is Alex','My name is Alex.');
-    offer('I live in Hyderabad', 'I live in Hyderabad.');
+    next.append(action('Add source','plus',()=>editor()),action('Try a comparison','layers',demo));
   }
   $('thread').append(next);
 }
@@ -295,7 +315,12 @@ function suggest(question,fresh=false){
 }
 function sendMessage(){
   const message=promptBox.value.trim();if(!message)return;
-  const result=RecallMemory.turn(message,slotValues);
+  let result;
+  try{result=route(message)}catch(err){toast(err.message);return}
+  publishTurn(message,result);
+}
+function publishTurn(message,result){
+  result.query=message;
   const now=Date.now();
   if(!active)active={title:message.replace(/\s+/g,' ').slice(0,80),messages:[]};
   active.time=now;
@@ -307,5 +332,177 @@ function sendMessage(){
 }
 $('send').onclick=sendMessage;
 $('form').onsubmit=e=>{e.preventDefault();sendMessage()};
+function demo(){
+  if(promptBox.value.trim()){toast('Send or clear your draft first.');return}
+  if(book.sources.length){toast('Use an empty notebook for the example.');return}
+  book.addMany(Research.demoSources);
+  suggest('Does camera switching improve accuracy across the three studies?');
+}
+function selectionLabel(){
+  const n=book.sources.filter(s=>s.enabled).length;
+  return n===0?'Select a source to begin.':n+' of '+book.sources.length+' sources selected. Ask a question or compare their findings.';
+}
+function route(message){
+  const q=message.trim();
+  if(/^(?:hello|hi|hey|help|how (?:does (?:this|recall|it)|do you work)|what can you (?:do|remember))[.!? ]*$/i.test(q)){
+    return {text:'Add a source or import a text file, then ask “Where do the studies disagree?” Try “Show the study matrix” to check methods and limitations. I can also remember personal details across chats in this tab.'};
+  }
+  const isQuestion=/\?$|^(?:what|when|where|who|how|can |could |did |is |does |are |why|which|would |compare\b|contrast\b|summari[sz]e\b|find\b|show\b|list\b|give\b|explain\b|tell me|search\b|write\b)/i.test(q);
+  const profile=/^(?:(?:hi|hey|hello)[, ]+)?(?:my name|i live |i moved |i work as |my favou?rite (?:programming )?language|i prefer |i code |i am |i'm |i’m |call me |(?:please )?forget (?:my )?(?:name|location|occupation|language)\b)/i.test(q)||
+    /(?:about me\b|my (?:name|profile|job|occupation|location|favou?rite programming language)\b|where do i (?:currently )?live|who am i|write my bio|what do i do for)/i.test(q);
+  const explicit=/^(?:note|source|paper|study|finding|remember|save)\b/i.test(q)&&!isQuestion&&!/^(?:study (?:matrix|design)|sources?|findings?)[. ]*$/i.test(q);
+  const academic=/^(?:i am|i'm|i’m) (?:studying|researching|exploring|comparing|evaluating|testing|investigating|analy[sz]ing)\b/i.test(q);
+  if(!academic&&!explicit&&q.length<=2000&&(profile||(!book.sources.length&&!q.includes('\n')))){
+    const reply=RecallMemory.turn(q,slotValues);
+    if(reply.actions||reply.used||profile||/^(hi|hello|hey)[!. ]*$/i.test(q))return reply;
+  }
+  if(!isQuestion&&(explicit||q.includes('\n')||/^(?:we (?:tested|found|observed|measured)|i (?:found|observed|measured)|[^:\n]{2,60}: )/i.test(q)||/\d\s*(?:%|ms\b)|\b(?:increased|decreased|reported|showed|outperformed|improved|found that|indicated)\b/i.test(q))){
+    const split=q.match(/^([^\n:]{2,100}):\s+([\s\S]+)$/);
+    const title=split&&!/^(note|remember|save|finding)$/i.test(split[1])?split[1]:q.replace(/^(?:remember that|remember|note:|save) /i,'').split('\n')[0].slice(0,60).trim()||'Research note';
+    const body=split?split[2]:q.replace(/^(?:remember that|remember|save) /i,'');
+    const [s]=book.addMany([{title,body}]);
+    return {stored:true,text:'Saved as '+s.id+' · '+s.title+'. You can ask about this finding from another chat or compare it with another source.'};
+  }
+  if(!book.sources.length)return {text:'Add a source to start. Paste a study excerpt, import a text file or try the example comparison.',offerSave:!isQuestion};
+  const prior=active?.messages.at(-1)?.refs;
+  const result=book.ask(q,prior);
+  if(!result.refs.length&&!isQuestion)result.offerSave=true;
+  return result;
+}
+function renderBook(){
+  const list=$('sourceList'),drawer=$('book');list.replaceChildren();drawer.replaceChildren();
+  const selected=book.sources.filter(s=>s.enabled);
+  $('memCount').textContent=selected.length;$('sourceCount').textContent=book.sources.length;
+  $('compare').disabled=!selected.length;
+  if(!book.sources.length){
+    list.append(action('Add a research note','file',()=>editor(),'emptyNote'));
+    drawer.append(el('p','zero','Paste an excerpt or import a .txt or .md file.'));
+  }
+  for(const s of book.sources){
+    const item=action(s.title,null,()=>reader(s),'sourceRow');
+    item.prepend(el('small','srcId',s.id));item.title=s.title;
+    if(!s.enabled)item.classList.add('faded');
+    list.append(item);
+    const line=el('div','sourceLine'),checkbox=el('input');checkbox.type='checkbox';checkbox.checked=s.enabled;
+    checkbox.setAttribute('aria-label','Include '+s.id+' '+s.title);
+    checkbox.onchange=()=>{s.enabled=checkbox.checked;renderSlots();refreshActions();};
+    const link=action(s.title,null,()=>reader(s),'drawerTitle');
+    link.prepend(el('small','',s.id+'  ·  '+(s.sample?'Fictional example':'Revision '+s.rev)));
+    line.append(checkbox,link,iconBtn('edit','Edit '+s.id,()=>editor(s)));drawer.append(line);
+  }
+}
+function rerender(){renderSlots();renderThread();renderHistory()}
+function reader(s,ref){
+  const box=el('div','readerText');
+  let focal;
+  s.body.split('\n').forEach((line,i)=>{
+    const row=el('div','passage');
+    row.append(el('span','',String(i+1)));
+    const prose=el('div');
+    if(ref&&ref.line===i+1&&line.slice(ref.column,ref.column+ref.quote.length)===ref.quote){
+      focal=el('mark','',ref.quote);prose.append(document.createTextNode(line.slice(0,ref.column)),focal,document.createTextNode(line.slice(ref.column+ref.quote.length)));
+    }else prose.textContent=line;
+    row.append(prose);box.append(row);
+  });
+  const meta=el('div','readerMeta',s.id+' · Revision '+s.rev+(s.sample?' · Fictional example':''));
+  if(s.url){const anchor=el('a','', 'Open original');anchor.href=s.url;anchor.target='_blank';anchor.rel='noopener noreferrer';meta.append(anchor)}
+  const bar=el('div','readerBar');
+  const remove=action('Remove','trash',()=>modal('Remove '+s.id+'?',[paragraph('New answers will exclude this source. Quotes in earlier chats stay visible until you clear the session.')],'Remove',()=>{book.remove(s.id);rerender()},true),'aux danger');
+  bar.append(action('Edit note','edit',()=>editor(s),'aux'),remove);
+  modal(s.title,[meta,box,bar]);dialog.className='wide';
+  if(focal)requestAnimationFrame(()=>{box.scrollTop=Math.max(0,focal.offsetTop-box.clientHeight/3)});
+}
+function editor(s=null,initial=''){
+  const title=el('input'),url=el('input'),body=el('textarea');
+  title.placeholder='Paper title or a short label';title.required=true;title.maxLength=120;
+  url.placeholder='https://doi.org/…';url.type='url';url.maxLength=1500;
+  body.placeholder='Paste the method, findings and limitations. Separate paragraphs help pinpoint a citation.';
+  body.required=true;body.maxLength=60000;body.rows=8;
+  title.value=s?.title||'';url.value=s?.url||'';body.value=s?.body||initial;
+  for(const field of [title,url,body]){field.spellcheck=false;field.autocomplete='off'}
+  const urlLabel=label('Source link (optional)',url);
+  const items=[label('Title',title),label('Research notes',body),urlLabel,paragraph(s?'Earlier quotes will be marked as outdated.':'Only pasted text is searched. Links are saved for reference.')];
+  modal(s?'Edit '+s.id:'Add a source',items,s?'Save changes':'Save source',()=>{
+    const raw={title:title.value,body:body.value,url:url.value};
+    const row=s?book.edit(s.id,raw):book.addMany([raw])[0];
+    rerender();toast(row.id+' saved');
+  });
+  dialog.className='wide';
+}
+function renderEvidence(reply,m){
+  const answer=el('section','evidence');
+  if(m.refs.some(r=>r.sample))answer.append(el('div','fiction','Fictional example data'));
+  answer.append(el('h3','',m.heading));
+  if(m.text)answer.append(el('p','analysisText',m.text));
+  function citation(r,compact=false){
+    const current=book.current(r),source=book.get(r.id);
+    const card=el('button','excerpt');card.type='button';
+    const head=el('span','excerptHeader');
+    if(!compact)head.append(el('b','srcId',r.id),el('strong','',r.title));
+    head.append(el('small','',current?'Line '+r.line:source?'Edited':'Removed'));
+    if(r.change)head.append(el('b','measure',r.change.label));
+    const quote=el('span','quotation',r.quote);
+    card.append(head,quote);
+    card.title=current?'Read this passage in context':'View the quoted revision';
+    card.onclick=()=>{
+      if(book.current(r))reader(book.get(r.id),r);
+      else modal('Earlier citation',[paragraph(r.id+' · '+r.title+' · Revision '+r.rev+' · Line '+r.line),paragraph(r.quote),paragraph('This source changed or was removed. Ask again for current evidence.')]);
+    };
+    return card;
+  }
+  if(m.matrixRows){
+    const grid=el('div','matrix'),labels={Method:'Method',Finding:'Finding',Limits:'Limitation'};
+    for(const row of m.matrixRows){
+      const study=el('section','study');
+      const heading=el('h4','',row.title);heading.prepend(el('span','srcId',row.id+' '));study.append(heading);
+      for(const [key,label] of Object.entries(labels)){
+        const cell=el('div','cell');
+        cell.append(el('small','',label),row.cells[key]?citation(row.cells[key],true):el('span','missing','—'));
+        study.append(cell);
+      }
+      grid.append(study);
+    }
+    answer.append(grid);
+  }else{
+    const rows=el('div','citations');
+    for(const r of m.refs)rows.append(citation(r));
+    answer.append(rows);
+  }
+  if(m.refs.some(r=>r.change?.units==='pp'))answer.append(el('small','unitKey','pp = percentage points within a study'));
+  reply.append(answer);
+}
+function download(name,text){
+  const a=el('a');a.download=name;
+  a.href=URL.createObjectURL(new Blob([text],{type:name.endsWith('.json')?'application/json':'text/markdown;charset=utf-8'}));
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+}
+function notebookFiles(){
+  const save=action('Save notebook','download',()=>download('recall-notebook.json',book.dump()),'aux');
+  save.disabled=!book.sources.length;
+  modal('Notebook files',[paragraph('Save your sources to a plain JSON file on this device. Opening a file adds its notes to this session. Chat history and profile fields stay out of the file.'),save,
+    action('Open notebook','bookmark',()=>{dialog.close();$('bookFile').click()},'aux'),
+    action('Import text or Markdown','file',()=>{dialog.close();$('noteFiles').click()},'aux')]);
+}
+let session=0;
+async function readFiles(event,restore){
+  const files=Array.from(event.target.files),epoch=session;event.target.value='';
+  if(!files.length)return;
+  try{
+    if(files.length>40||files.some(f=>f.size>(restore?11000000:250000)))throw Error('Use up to 40 text files of 60,000 characters each, or one saved notebook.');
+    if(!restore&&files.some(f=>!/\.(txt|md|markdown)$/i.test(f.name)))throw Error('Use plain text or Markdown. For a PDF, paste an excerpt into Add source.');
+    const rows=await Promise.all(files.map(async f=>({title:f.name.replace(/\.[^.]+$/,'').slice(0,120),body:await f.text()})));
+    if(session!==epoch)return;
+    const added=restore?book.restore(rows[0].body):book.addMany(rows);
+    rerender();toast('Added '+added.length+(added.length===1?' source':' sources'));
+  }catch(e){if(session===epoch)modal('Couldn’t import notes',[paragraph(e.message)])}
+}
+$('upload').onclick=()=>$('noteFiles').click();
+$('files').onclick=$('drawerFiles').onclick=notebookFiles;
+$('noteFiles').onchange=e=>readFiles(e,false);
+$('bookFile').onchange=e=>readFiles(e,true);
+$('showBook').onclick=memoryView;
+$('addSource').onclick=$('plusSource').onclick=$('drawerAdd').onclick=()=>editor();
+$('compare').onclick=()=>{dismiss();suggest('Compare the findings.')};
+
 window.addEventListener('pageshow',e=>{if(e.persisted)resetPage()});
 resetPage();

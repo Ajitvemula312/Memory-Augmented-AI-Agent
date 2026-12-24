@@ -127,7 +127,7 @@ const RecallMemory = (() => {
     const actions={};
     if(/^(?:please )?(?:forget|delete|remove|clear|erase)\b/i.test(q)){
       const toForget=fields.filter(k=>cues[k].test(s)||new RegExp('\\b'+k+'\\b').test(q));
-      if(/\b(?:everything|all|profile|memories|history)\b/i.test(q))return {text:'Choose Reset demo in the sidebar to clear every fact and conversation, or edit a single detail in Memory.'};
+      if(/\b(?:everything|all|profile|memories|history)\b/i.test(q))return {text:'Use Clear session in the sidebar to clear this tab, or edit one detail under Sources → Personal profile.'};
       if(!toForget.length)return {text:'Which fact should I forget? Try “Forget my location” or open Memory to remove it.'};
       for(const k of toForget)if(p[k]){delete p[k];actions[k]='DELETE'}
       const removed=Object.keys(actions);
@@ -154,7 +154,7 @@ const RecallMemory = (() => {
     if(/\b(?:might|maybe|if i|tomorrow|plan(?:ning)? to|next (?:week|month|year)|used to|pretend|imagine|my friend|my brother|my sister|my wife|my husband)\b/i.test(q))return {text:'I left your profile unchanged. Tell me about a current detail in your own words, such as “I moved to Berlin.”'};
     if(/\b(?:previous|before|old location|used to|last city|former|first city)\b/i.test(q))return {text:'I keep only the current value of each fact. The earlier details may still be in your chat history.'};
     if(/\b(?:don’t|don't|do not|no longer|didn't|can't|cannot|never|not)\b/i.test(q))return {text:'I left your profile unchanged. Give me the new value or ask me to forget the field.'};
-    if(/\b(?:favou?rite (?!programming|coding|language)|age|old am i|birthday|birth|pet|color|colour|food|hobby|hobbies|email|phone|school|degree|college|password|mother|father|car|movie|salary|speak|spoken|country|nationality|born|sports?|music|book|drink|address|where do i work|company|employer|where am i from)\b/i.test(q)&&!/address me/.test(q))return {text:'I don’t know that. This demo only remembers your name, location, occupation and favorite programming language.'};
+    if(/\b(?:favou?rite (?!programming|coding|language)|age|old am i|birthday|birth|pet|color|colour|food|hobby|hobbies|email|phone|school|degree|college|password|mother|father|car|movie|salary|speak|spoken|country|nationality|born|sports?|music|book|drink|address|where do i work|company|employer|where am i from)\b/i.test(q)&&!/address me/.test(q))return {text:'I don’t know that. This question falls outside your personal profile. Add a source to keep other information in your research notebook.'};
     const kind=classify(q);
     const bio=kind==='bio'||/\b(?:bio|biography|introduce me|introduction)\b/.test(q);
     const selected=fields.filter(k=>cues[k].test(q));
