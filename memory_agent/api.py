@@ -14,6 +14,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field
 
 from .agent import Agent
+from .research import compare
 from .runtime import complete, open_memory
 
 Slot = Literal["name", "location", "occupation", "language"]
@@ -23,6 +24,13 @@ auth = HTTPBearer(auto_error=False)
 class Text(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     message: str = Field(min_length=1, max_length=2000)
+
+
+class Comparison(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    notebook: dict
+    question: str = Field(min_length=1, max_length=2000)
+    offline: bool = Field(default=False, strict=True)
 
 
 class ProfileValue(BaseModel):
@@ -46,7 +54,7 @@ def credentials():
 
 def create_app(memory_factory=None, generate=complete):
     keys = credentials()
-    app = FastAPI(title="Local profile memory", version="0.1.0", docs_url=None, redoc_url=None)
+    app = FastAPI(title="Recall", version="0.2.0", docs_url=None, redoc_url=None)
     lock = RLock()
 
     @lru_cache(maxsize=1)
@@ -84,6 +92,17 @@ def create_app(memory_factory=None, generate=complete):
     @app.get("/health")
     def health():
         return {"status": "alive"}
+
+    @app.post("/research/compare")
+    def research(data: Comparison, uid: str = Depends(identify)):
+        # Notebook evidence belongs to this request. Never read or write profile memory.
+        with lock:
+            try:
+                return compare(data.notebook, data.question, generate=generate, offline=data.offline)
+            except ValueError:
+                raise HTTPException(422, "Invalid question, notebook or source selection") from None
+            except Exception:
+                raise HTTPException(503, "Local research service unavailable") from None
 
     @app.post("/chat")
     def chat(data: Text, uid: str = Depends(identify)):

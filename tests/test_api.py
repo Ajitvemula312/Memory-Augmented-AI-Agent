@@ -66,3 +66,24 @@ class TestAPI(unittest.IsolatedAsyncioTestCase):
         res = await self.client.get("/memories", headers=self.a)
         self.assertEqual(res.status_code, 503)
         self.assertNotIn("Private", res.text)
+
+    async def test_notebook_requires_auth_and_stays_out_of_profile(self):
+        endpoint = "/research/compare"
+        payload = {"question": "Compare latency", "offline": True, "notebook": {
+            "format": "recall-notes-1", "sources": [
+                {"title": "One", "body": "Latency rose from 5 ms to 7 ms."},
+                {"title": "Two", "body": "Latency fell from 9 ms to 2 ms."}]}}
+        self.assertEqual((await self.client.post(endpoint, json=payload)).status_code, 401)
+        response = await self.client.post(endpoint, headers=self.a, json=payload)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["cache-control"], "no-store")
+        self.assertEqual(len(response.json()["evidence"]), 2)
+        self.assertEqual(response.json()["status"], "extracts")
+        self.assertFalse(self.db.data)
+        self.assertFalse(self.db.searches)
+        payload["notebook"]["sources"] = [{"title": "Other", "body": "No observations."}]
+        other = await self.client.post(endpoint, headers=self.b, json=payload)
+        self.assertEqual(other.json()["status"], "no_match")
+        self.assertNotIn("7 ms", other.text)
+        payload["user_id"] = "alice"
+        self.assertEqual((await self.client.post(endpoint, headers=self.b, json=payload)).status_code, 422)

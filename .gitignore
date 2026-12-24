@@ -41,3 +41,5 @@ logs/
 *.snapshot
 backups/
 runtime.txt
+recall-notebook*.json
+recall-brief*.md

@@ -37,6 +37,24 @@ Invoke-RestMethod -Method Get -Uri "$base/memories" -Headers $headers
 Invoke-RestMethod -Method Delete -Uri "$base/memories/location" -Headers $headers
 ```
 
+### Compare a saved notebook
+
+While the server is running, use the same headers as above. **Save or open notebook** in the browser downloads the JSON file.
+
+```powershell
+$book = Get-Content -LiteralPath "$HOME\Downloads\recall-notebook.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+$request = @{ question = "Compare accuracy in S1 and S2"; notebook = $book; offline = $true } | ConvertTo-Json -Depth 8
+$body = [System.Text.Encoding]::UTF8.GetBytes($request)
+$result = Invoke-RestMethod -Method Post -Uri "$base/research/compare" -Headers $headers -ContentType 'application/json; charset=utf-8' -Body $body
+$result.evidence | Format-Table source, revision, line, quote -Wrap
+```
+
+Set the offline flag to false to request a draft from local Qwen. Each claim lists evidence IDs. Match each ID against the evidence array to read the exact quote and its source line. A valid ID alone cannot establish that the claim follows from the quote.
+
+The endpoint accepts up to 40 notes of 60,000 characters each. It skips unchecked sources. The request supplies the whole notebook each time and the server keeps it separate from profile memory. A status of **no_match** means retrieval found nothing. **no_supported_draft** means the model returned no usable claims. Retrieved passages remain available in the response.
+
+### Stop the server
+
 Use a fictional test identity with an empty profile. A PUT replaces its existing slot. Stop the local service when finished.
 
 ```powershell
@@ -52,6 +70,7 @@ Remove-Variable token, headers
 | GET /memories | Bearer token | Current user's active memory text |
 | PUT /memories/{slot} | JSON value | Add or replace a supported field |
 | DELETE /memories/{slot} | Bearer token | Forget one active field |
+| POST /research/compare | Notebook, question and optional offline flag | Matching passages and optional cited claims |
 | POST /chat | JSON message | Answer with memory actions and stage timings |
 
 Slots are `name`, `location`, `occupation` and `language`. A token maps to one user through `MEMORY_AGENT_KEYS`. Keys must be unique, random URL-safe tokens of at least 32 characters. The server rejects unknown request body fields. It serializes access in one process. Writes can succeed before a later generation failure. Inspect memories before retrying a failed chat.
